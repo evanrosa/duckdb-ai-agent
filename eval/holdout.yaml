@@ -1,0 +1,71 @@
+# Holdout set: written AFTER the data dictionary was finished.
+# The dictionary must not change after these were written.
+# Same tolerance rule: money and averages 0.1%, percentages 2%, counts exact.
+
+- id: revenue_germany_2010
+  question: What was our net revenue from customers in Germany in 2010?
+  answer_type: number
+  tolerance: 0.001
+  trap: same revenue rules, new filter
+  truth_sql: |
+    SELECT round(sum(line_revenue), 2)
+    FROM clean_sales
+    WHERE year(invoice_date) = 2010
+      AND country = 'Germany'
+
+- id: repeat_customers_2010_2011
+  question: How many customers bought from us in both 2010 and 2011?
+  answer_type: number
+  tolerance: 0
+  trap: customer definition applied to two periods
+  truth_sql: |
+    SELECT count(*)
+    FROM (
+        SELECT customer_id
+        FROM clean_sales
+        WHERE customer_id IS NOT NULL
+          AND NOT is_cancellation
+          AND year(invoice_date) IN (2010, 2011)
+        GROUP BY customer_id
+        HAVING count(DISTINCT year(invoice_date)) = 2
+    )
+
+- id: aov_nov_2010
+  question: What was our average order value in November 2010?
+  answer_type: number
+  tolerance: 0.001
+  trap: order and order value definitions, new period
+  truth_sql: |
+    SELECT round(avg(order_total), 2)
+    FROM (
+        SELECT invoice, sum(line_revenue) AS order_total
+        FROM clean_sales
+        WHERE year(invoice_date) = 2010
+          AND month(invoice_date) = 11
+          AND NOT is_cancellation
+        GROUP BY invoice
+    )
+
+- id: return_rate_all_2011
+  question: What percent of our product sales in 2011 were returned, across all countries? Give a percentage.
+  answer_type: number
+  tolerance: 0.02
+  trap: return definition, new year and no country filter
+  truth_sql: |
+    SELECT round(100.0 * -sum(line_revenue) FILTER (WHERE is_cancellation)
+                 / sum(line_revenue) FILTER (WHERE NOT is_cancellation), 2)
+    FROM clean_sales
+    WHERE year(invoice_date) = 2011
+
+- id: top_non_uk_country_2010
+  question: Which country outside the United Kingdom gave us the most net revenue in 2010? Answer with just the country name.
+  answer_type: text
+  trap: revenue rules plus a ranking
+  truth_sql: |
+    SELECT country
+    FROM clean_sales
+    WHERE year(invoice_date) = 2010
+      AND country <> 'United Kingdom'
+    GROUP BY country
+    ORDER BY sum(line_revenue) DESC
+    LIMIT 1
