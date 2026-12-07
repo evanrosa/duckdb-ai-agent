@@ -7,12 +7,12 @@ from pathlib import Path
 
 import yaml
 
-from agent import v1_naive
+from agent import v1_naive, v2_context
 from agent.loop import MODEL, ask
 from agent.tools import get_connection
 
 N_RUNS = int(sys.argv[1]) if len(sys.argv) > 1 else 3   # 3 while building, 10 for the video
-VERSIONS = {"v1": v1_naive.build_system_prompt}
+VERSIONS = {"v1": v1_naive.build_system_prompt, "v2": v2_context.build_system_prompt}
 QUESTIONS = Path("eval/questions.yaml")
 RUNS_DIR = Path("results/runs")
 
