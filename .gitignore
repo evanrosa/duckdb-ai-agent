@@ -4,3 +4,5 @@ data/
 .env
 .venv/
 results/runs/
+__pycache__/
+.DS_Store
