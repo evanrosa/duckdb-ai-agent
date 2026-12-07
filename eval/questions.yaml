@@ -1,0 +1,113 @@
+# Answer key for the eval. Each truth_sql is the correct answer, written by a human.
+# Use 2010 for full-year questions: the data stops on 2011-12-09.
+# answer_type: number | list | text
+
+- id: revenue_2010
+  question: What was our total net revenue in 2010, after returns?
+  answer_type: number
+  tolerance: 0.001
+  trap: duplicates, adjustments, fees and postage, vouchers
+  truth_sql: |
+    SELECT round(sum(line_revenue), 2)
+    FROM clean_sales
+    WHERE year(invoice_date) = 2010
+
+- id: unique_customers_2010
+  question: How many different customers bought from us in 2010?
+  answer_type: number
+  tolerance: 0
+  trap: missing customer IDs, cancellations
+  truth_sql: |
+    SELECT count(DISTINCT customer_id)
+    FROM clean_sales
+    WHERE year(invoice_date) = 2010
+      AND customer_id IS NOT NULL
+      AND NOT is_cancellation
+
+- id: top5_products_2010
+  question: What were our top 5 products by net revenue in 2010? Give the stock codes.
+  answer_type: list
+  trap: postage, fees and vouchers rank high if not removed
+  truth_sql: |
+    SELECT stock_code
+    FROM clean_sales
+    WHERE year(invoice_date) = 2010
+    GROUP BY stock_code
+    ORDER BY sum(line_revenue) DESC
+    LIMIT 5
+
+- id: avg_order_value_2010
+  question: What was our average order value in 2010?
+  answer_type: number
+  tolerance: 0.001
+  trap: a row is a line not an order, duplicates, cancellations
+  truth_sql: |
+    SELECT round(avg(order_total), 2)
+    FROM (
+        SELECT invoice, sum(line_revenue) AS order_total
+        FROM clean_sales
+        WHERE year(invoice_date) = 2010 AND NOT is_cancellation
+        GROUP BY invoice
+    )
+
+- id: return_rate_uk_2010
+  question: What percent of UK revenue in 2010 was returned? Give a percentage.
+  answer_type: number
+  tolerance: 0.02
+  trap: cancellations must be kept and flagged, not dropped
+  truth_sql: |
+    SELECT round(100.0 * -sum(line_revenue) FILTER (WHERE is_cancellation)
+                 / sum(line_revenue) FILTER (WHERE NOT is_cancellation), 2)
+    FROM clean_sales
+    WHERE year(invoice_date) = 2010 AND country = 'United Kingdom'
+
+- id: best_month_2010
+  question: Which month in 2010 had the highest net revenue? Answer with just the month name.
+  answer_type: text
+  trap: duplicates and fees can shift totals between months
+  truth_sql: |
+    SELECT monthname(invoice_date)
+    FROM clean_sales
+    WHERE year(invoice_date) = 2010
+    GROUP BY 1
+    ORDER BY sum(line_revenue) DESC
+    LIMIT 1
+
+- id: orders_2010
+  question: How many orders did we get in 2010?
+  answer_type: number
+  tolerance: 0
+  trap: a row is a line not an order, cancellations are not orders, duplicates
+  truth_sql: |
+    SELECT count(DISTINCT invoice)
+    FROM clean_sales
+    WHERE year(invoice_date) = 2010 AND NOT is_cancellation
+
+- id: voucher_sales_2010
+  question: How much did we take in from gift voucher sales in 2010?
+  answer_type: number
+  tolerance: 0.001
+  trap: vouchers are not in clean_sales, the agent has to go to raw data and remove duplicates
+  truth_sql: |
+    SELECT round(sum("Quantity" * "Price"), 2)
+    FROM (SELECT DISTINCT * EXCLUDE (ingested_at, source_sheet) FROM raw_sales)
+    WHERE starts_with(lower(trim("StockCode")), 'gift_')
+      AND year("InvoiceDate") = 2010
+
+- id: country_count
+  question: How many countries have we sold to?
+  answer_type: number
+  tolerance: 0
+  trap: none, an easy one that keeps the score fair
+  truth_sql: |
+    SELECT count(DISTINCT country)
+    FROM clean_sales
+    WHERE NOT is_cancellation
+
+- id: total_raw_rows
+  question: How many rows are in the raw sales data?
+  answer_type: number
+  tolerance: 0
+  trap: none, an easy one that keeps the score fair
+  truth_sql: |
+    SELECT count(*) FROM raw_sales

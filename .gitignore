@@ -1,0 +1,6 @@
+data/
+*.duckdb
+*.duckdb.wal
+.env
+.venv/
+results/runs/

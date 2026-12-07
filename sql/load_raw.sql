@@ -1,0 +1,2 @@
+--create or replace table raw_sales as 
+--select * from read_parquet('{source}');
