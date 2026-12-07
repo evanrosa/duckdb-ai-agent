@@ -1,10 +1,10 @@
 # Eval summary: AI agent on DuckDB, with and without a data dictionary
 
 Run date: 2026-12-07
-Model: <model id printed by the eval>
+Model: claude-sonnet-5-5
 Runs per question: 10
 Questions: 10 (eval/questions.yaml)
-Raw log: results/runs/20261207-125115.jsonl (not committed)
+Raw log: results/runs/20261207-125115.jsonl (not committed). The holdout set has its own section below.
 
 ## Setup
 
@@ -84,6 +84,41 @@ v2's prompt is larger because it includes the dictionary, but it still uses
 fewer input tokens because it does not need to explore the data first.
 Cost per question depends on current model pricing.
 
+## Holdout
+
+The main set was written alongside the dictionary, so it is not a fair test of
+the dictionary on its own. The holdout set is: 5 new questions
+(`eval/holdout.yaml`), written after the dictionary was finished. The dictionary
+has not changed since. `git log -- context/data_dictionary.md` shows its last
+commit (742d886) comes before the holdout file's first commit (c8a7d9e).
+
+Same model, same setup, 10 runs per question. Raw log:
+`results/runs/20261207-133029.jsonl` (not committed).
+
+| Question                   | What it tests                        | v1        | v2        |
+| -------------------------- | ------------------------------------ | --------- | --------- |
+| revenue_germany_2010       | Revenue rules, new country filter    | 0/10      | 10/10     |
+| repeat_customers_2010_2011 | Customer definition across two years | 0/10      | 10/10     |
+| aov_nov_2010               | Order value, new period              | 0/10      | 10/10     |
+| return_rate_all_2011       | Return rate, new year, no filter     | 8/10      | 10/10     |
+| top_non_uk_country_2010    | Revenue rules plus a ranking         | 10/10     | 10/10     |
+| **Total**                  |                                      | **18/50** | **50/50** |
+
+| Question                    | True answer | v1                                       | v2       |
+| --------------------------- | ----------- | ---------------------------------------- | -------- |
+| Germany net revenue 2010    | £178,083.25 | £195,599.84 on all 10 runs               | correct  |
+| Customers in 2010 and 2011  | 2,656       | 2,661 on all 10 runs                     | correct  |
+| Avg order value, Nov 2010   | £525.78     | £533.05 or £535.23                       | correct  |
+| Return rate, all 2011       | 4.84%       | correct 8 times, 8.35% or 8.36% twice    | correct  |
+
+Averages per question: v1 used 5.1 SQL queries and 11.9s, v2 used 1.0 queries
+and 2.9s (4.1x faster). Input tokens: 7,707 against 5,302. Output tokens: 1,345
+against 239.
+
+v1 was right on the ranking question and mostly right on the 2011 return rate.
+The dictionary mattered most where the answer depends on a business definition
+(what counts as revenue, a customer or an order).
+
 ## Limits
 
 - One dataset: UCI Online Retail II, one UK online store, 2009 to 2011.
@@ -91,9 +126,13 @@ Cost per question depends on current model pricing.
 - The dictionary and the answer key use the same business definitions.
   That is the point of the test (written definitions get followed), but it also
   means v2 was tested on questions the definitions were written for.
-  A holdout set of new questions is the fair check.
+  The holdout set above is the fair check, and v2 passed it too. It is only 5 questions.
 - Business definitions are choices. Example: order value here excludes postage.
   A different store could define it differently.
+- One line of the data dictionary is garbled: the voucher rule reads `raw*sales` and
+  `"gift*"` instead of `raw_sales` and `"gift_"`. A formatter read the underscores as
+  Markdown italics. It is left as is so the file is identical to the one both eval
+  runs used. v2 still scored 10/10 on the voucher question.
 
 ## Reproduce
 

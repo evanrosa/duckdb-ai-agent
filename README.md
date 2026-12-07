@@ -27,8 +27,7 @@ The holdout questions were written after the dictionary was finished, and the
 dictionary was not changed afterwards.
 
 Per-question scores, typical wrong answers and the reasons v1 was wrong are in
-[`results/eval_summary.md`](results/eval_summary.md). That file covers the main
-set only.
+[`results/eval_summary.md`](results/eval_summary.md), for both question sets.
 
 ## Setup
 
